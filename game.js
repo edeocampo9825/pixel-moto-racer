@@ -1,730 +1,689 @@
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+(() => {
+  const STORAGE_KEY = "pixel_moto_racer_save_v1";
 
-const V_WIDTH = 1280;
-const V_HEIGHT = 720;
-let scaleX = 1, scaleY = 1;
-
-function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    scaleX = canvas.width / V_WIDTH;
-    scaleY = canvas.height / V_HEIGHT;
-    ctx.imageSmoothingEnabled = false;
-}
-window.addEventListener('resize', resize);
-resize();
-
-// Parts Catalog (Moto equivalents of PCR)
-const SHOP_PARTS = [
-    // Engine
-    { id: "bore_58", cat: "ENGINE", name: "58mm Big Bore Kit", price: 18500, hp: 18, weight: 0, grip: 0, maxRpm: 400 },
-    { id: "bore_65", cat: "ENGINE", name: "65mm Forged + Stroker", price: 62000, hp: 48, weight: -2, grip: 0, maxRpm: 1200 },
-    { id: "ti_valves", cat: "ENGINE", name: "Titanium Valves & Cams", price: 45000, hp: 32, weight: -3, grip: 0, maxRpm: 1500 },
-    // Exhaust
-    { id: "slip_on", cat: "EXHAUST", name: "Carbon Slip-On Pipe", price: 14000, hp: 12, weight: -2, grip: 0, maxRpm: 200 },
-    { id: "full_ti", cat: "EXHAUST", name: "Full Titanium System", price: 48000, hp: 28, weight: -5, grip: 0, maxRpm: 600 },
-    { id: "stinger", cat: "EXHAUST", name: "Open Drag Stinger", price: 85000, hp: 44, weight: -6, grip: 0, maxRpm: 900 },
-    // Induction
-    { id: "tb_38", cat: "INTAKE", name: "38mm Big Throttle Body", price: 16000, hp: 15, weight: 0, grip: 0, maxRpm: 300 },
-    { id: "turbo_s1", cat: "INTAKE", name: "Street Turbo Kit GT15", price: 95000, hp: 65, weight: 4, grip: 0, maxRpm: 500 },
-    // Chassis / Grip
-    { id: "slicks", cat: "CHASSIS", name: "Drag Slick Tires", price: 22000, hp: 0, weight: -1, grip: 180, maxRpm: 0 },
-    { id: "swingarm_6", cat: "CHASSIS", name: "+6 in Drag Swingarm", price: 32000, hp: 0, weight: -2, grip: 120, maxRpm: 0, wheelieResist: 0.45 },
-    { id: "carbon_body", cat: "CHASSIS", name: "Carbon Fairings", price: 54000, hp: 0, weight: -12, grip: 0, maxRpm: 0 },
-    // NOS
-    { id: "nos_2lb", cat: "NOS", name: "2LB Nitrous Bottle", price: 28000, hp: 0, weight: 1, grip: 0, maxRpm: 0, nosBonus: 35 },
-    { id: "nos_5lb", cat: "NOS", name: "5LB Pro Nitrous Kit", price: 68000, hp: 0, weight: 2, grip: 0, maxRpm: 0, nosBonus: 65 }
-];
-
-const CRATE_LOOT = [
-    { id: "crate_gold_pipe", name: "24K GOLD DRAG PIPE", cat: "EXHAUST", rarity: "SUPER RARE (4%)", hp: 55, weight: -10, grip: 0, maxRpm: 1200, color: "#ffd700" },
-    { id: "crate_v4_2t", name: "2-STROKE V4 CRATE ENGINE", cat: "ENGINE", rarity: "SUPER RARE (4%)", hp: 110, weight: -8, grip: 0, maxRpm: 2500, color: "#ffd700" },
-    { id: "crate_carb_swing", name: "CARBON DRAG SWINGARM", cat: "CHASSIS", rarity: "EPIC (11%)", hp: 0, weight: -8, grip: 200, maxRpm: 0, wheelieResist: 0.65, color: "#da55ff" },
-    { id: "crate_nos_5lb", name: "PRO NOS 5LB BOTTLE", cat: "NOS", rarity: "EPIC (11%)", hp: 0, weight: 1, grip: 0, maxRpm: 0, nosBonus: 80, color: "#da55ff" },
-    { id: "crate_qs_v2", name: "QUICKSHIFTER V2", cat: "ENGINE", rarity: "RARE (25%)", hp: 20, weight: -1, grip: 50, maxRpm: 600, color: "#55aaff" },
-    { id: "crate_cam", name: "FORGED CAMSHAFTS", cat: "ENGINE", rarity: "RARE (25%)", hp: 22, weight: -1, grip: 0, maxRpm: 800, color: "#55aaff" },
-    { id: "crate_pipe", name: "STREET EXHAUST", cat: "EXHAUST", rarity: "COMMON (60%)", hp: 10, weight: -2, grip: 0, maxRpm: 100, color: "#aaaaaa" },
-    { id: "crate_rims", name: "ALLOY RIMS", cat: "CHASSIS", rarity: "COMMON (60%)", hp: 0, weight: -4, grip: 40, maxRpm: 0, color: "#aaaaaa" }
-];
-
-const DEFAULT_SAVE = {
-    cash: 1124500,
-    diamonds: 42,
-    crates: 3,
-    selectedBike: 0,
-    inventory: [],
-    bikes: [
-        {
-            id: 0, name: "DRAG-150", style: "underbone", color: "#e62222", accent: "#ffd700",
-            baseHp: 95, baseWeight: 95, baseGrip: 680, baseMaxRpm: 12500, bestEt: 7.642,
-            equipped: { ENGINE: null, EXHAUST: null, INTAKE: null, CHASSIS: null, NOS: null },
-            tune: { frontSprocket: 15, rearSprocket: 38, launchRpm: 8500, shiftRpm: 12200 }
-        },
-        {
-            id: 1, name: "ZX-10R DRAG", style: "superbike", color: "#2277e6", accent: "#ffdd22",
-            baseHp: 195, baseWeight: 170, baseGrip: 860, baseMaxRpm: 14500, bestEt: 6.910,
-            equipped: { ENGINE: null, EXHAUST: null, INTAKE: null, CHASSIS: null, NOS: null },
-            tune: { frontSprocket: 16, rearSprocket: 41, launchRpm: 9200, shiftRpm: 14000 }
-        },
-        {
-            id: 2, name: "SCOOT-125", style: "scooter", color: "#bbbbcc", accent: "#33333d",
-            baseHp: 38, baseWeight: 78, baseGrip: 560, baseMaxRpm: 10500, bestEt: 10.120,
-            equipped: { ENGINE: null, EXHAUST: null, INTAKE: null, CHASSIS: null, NOS: null },
-            tune: { frontSprocket: 14, rearSprocket: 42, launchRpm: 7000, shiftRpm: 9800 }
-        }
+  const PARTS_CATALOG = {
+    ENGINE: [
+      { id: "eng_stock", name: "Stock 250cc", hp: 0, rpm: 0, wt: 0, nos: 0, price: 0, tier: "STOCK" },
+      { id: "eng_forged", name: "Forged Piston Kit", hp: 18, rpm: 700, wt: -2, nos: 0, price: 8500, tier: "STREET" },
+      { id: "eng_bigbore", name: "300cc Big Bore", hp: 36, rpm: 1200, wt: 1, nos: 0, price: 22000, tier: "PRO" },
+      { id: "eng_billet", name: "Billet Race Block", hp: 62, rpm: 2000, wt: -3, nos: 0, price: 52000, tier: "FACTORY" }
+    ],
+    EXHAUST: [
+      { id: "exh_stock", name: "Stock Pipe", hp: 0, rpm: 0, wt: 0, nos: 0, price: 0, tier: "STOCK" },
+      { id: "exh_slip", name: "Alloy Slip-On", hp: 8, rpm: 300, wt: -3, nos: 0, price: 4500, tier: "STREET" },
+      { id: "exh_full", name: "Full Ti Header", hp: 19, rpm: 650, wt: -6, nos: 0, price: 14500, tier: "PRO" },
+      { id: "exh_gp", name: "GP Titanium System", hp: 34, rpm: 1100, wt: -8, nos: 0, price: 34000, tier: "FACTORY" }
+    ],
+    INTAKE: [
+      { id: "int_stock", name: "Stock Airbox", hp: 0, rpm: 0, wt: 0, nos: 0, price: 0, tier: "STOCK" },
+      { id: "int_filter", name: "High-Flow Filter", hp: 6, rpm: 250, wt: -1, nos: 0, price: 3500, tier: "STREET" },
+      { id: "int_tb", name: "38mm Big Throttle", hp: 15, rpm: 500, wt: 0, nos: 0, price: 12000, tier: "PRO" },
+      { id: "int_stack", name: "Velocity Stacks + ECU", hp: 28, rpm: 950, wt: -2, nos: 0, price: 29000, tier: "FACTORY" }
+    ],
+    CHASSIS: [
+      { id: "chs_stock", name: "Stock Frame", hp: 0, rpm: 0, wt: 0, nos: 0, price: 0, tier: "STOCK" },
+      { id: "chs_swing", name: "Extended Swingarm", hp: 0, rpm: 0, wt: 2, nos: 0, price: 6500, tier: "STREET" },
+      { id: "chs_sub", name: "Light Subframe", hp: 0, rpm: 0, wt: -7, nos: 0, price: 16000, tier: "PRO" },
+      { id: "chs_carbon", name: "Carbon Monocoque", hp: 4, rpm: 200, wt: -14, nos: 0, price: 38000, tier: "FACTORY" }
+    ],
+    NOS: [
+      { id: "nos_stock", name: "Stock Bottle", hp: 0, rpm: 0, wt: 0, nos: 1, price: 0, tier: "STOCK" },
+      { id: "nos_dry", name: "Dry Shot Kit", hp: 0, rpm: 0, wt: 2, nos: 2, price: 9000, tier: "STREET" },
+      { id: "nos_wet", name: "Wet Dual-Stage", hp: 0, rpm: 0, wt: 4, nos: 3, price: 24000, tier: "PRO" },
+      { id: "nos_nitro", name: "Direct-Port Nitro", hp: 0, rpm: 0, wt: 5, nos: 4, price: 48000, tier: "FACTORY" }
     ]
-};
+  };
 
-let player = JSON.parse(JSON.stringify(DEFAULT_SAVE));
-if (localStorage.getItem('pixel_moto_racer_v2')) {
-    try {
-        player = Object.assign({}, DEFAULT_SAVE, JSON.parse(localStorage.getItem('pixel_moto_racer_v2')));
-    } catch (_) {}
-}
-
-function saveGame() {
-    localStorage.setItem('pixel_moto_racer_v2', JSON.stringify(player));
-}
-
-function getBikeStats(bike) {
-    let hp = bike.baseHp;
-    let weight = bike.baseWeight;
-    let grip = bike.baseGrip;
-    let maxRpm = bike.baseMaxRpm;
-    let wheelieResist = 0.0;
-    let nosBonus = 30;
-    for (const slot of Object.keys(bike.equipped)) {
-        const part = bike.equipped[slot];
-        if (part) {
-            hp += part.hp || 0;
-            weight += part.weight || 0;
-            grip += part.grip || 0;
-            maxRpm += part.maxRpm || 0;
-            wheelieResist += part.wheelieResist || 0;
-            if (part.nosBonus) nosBonus = Math.max(nosBonus, part.nosBonus);
-        }
+  const CRATE_POOLS = {
+    street: {
+      cost: 5000,
+      weights: { STOCK: 35, STREET: 50, PRO: 14, FACTORY: 1 }
+    },
+    pro: {
+      cost: 18000,
+      weights: { STOCK: 10, STREET: 35, PRO: 42, FACTORY: 13 }
+    },
+    factory: {
+      cost: 45000,
+      weights: { STOCK: 0, STREET: 15, PRO: 45, FACTORY: 40 }
     }
-    return {
-        hp: Math.max(20, hp),
-        weight: Math.max(55, weight),
-        grip: Math.max(300, grip),
-        maxRpm: Math.max(9000, maxRpm),
-        wheelieResist: Math.min(0.85, wheelieResist),
-        nosBonus
-    };
-}
+  };
 
-// Screens: "GARAGE", "SHOP", "TUNE", "CRATES", "DRAG_RACE"
-let currentScreen = "GARAGE";
-let shopCategory = "ENGINE";
-let shopScroll = 0;
+  const GEAR_RATIOS = [0, 3.1, 2.25, 1.72, 1.38, 1.15, 0.98];
 
-let touchAreas = [];
-let crateSpinning = false;
-let rolledItem = null;
-let statusMessage = "";
-let statusTimer = 0;
+  const defaultState = () => ({
+    cash: 25000,
+    activeView: "garage",
+    activeCategory: "ENGINE",
+    owned: [
+      "eng_stock",
+      "exh_stock",
+      "int_stock",
+      "chs_stock",
+      "nos_stock"
+    ],
+    equipped: {
+      ENGINE: "eng_stock",
+      EXHAUST: "exh_stock",
+      INTAKE: "int_stock",
+      CHASSIS: "chs_stock",
+      NOS: "nos_stock"
+    },
+    tune: {
+      launchRpm: 8000,
+      nosMap: 2,
+      wheelieAssist: 50
+    }
+  });
 
-function showToast(msg) {
-    statusMessage = msg;
-    statusTimer = 110;
-}
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultState(),
+        ...parsed,
+        equipped: { ...defaultState().equipped, ...(parsed.equipped || {}) },
+        tune: { ...defaultState().tune, ...(parsed.tune || {}) },
+        owned: Array.isArray(parsed.owned) && parsed.owned.length ? parsed.owned : defaultState().owned
+      };
+    } catch {
+      return defaultState();
+    }
+  }
 
-// Race state
-let race = {
-    state: "STAGING",
-    timer: 0,
-    countdown: 0,
-    finishTime: "0.000",
-    speed: 0,
-    distance: 0,
-    rpm: 1000,
-    gear: 0,
-    clutch: false,
+  let state = loadState();
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function findPart(id) {
+    for (const cat of Object.keys(PARTS_CATALOG)) {
+      const match = PARTS_CATALOG[cat].find((p) => p.id === id);
+      if (match) return match;
+    }
+    return null;
+  }
+
+  function computeBikeStats() {
+    let hp = 42;
+    let rpm = 12500;
+    let wt = 158;
+    let nos = 1;
+
+    for (const cat of Object.keys(state.equipped)) {
+      const part = findPart(state.equipped[cat]);
+      if (!part) continue;
+      hp += part.hp;
+      rpm += part.rpm;
+      wt = Math.max(115, wt + part.wt);
+      nos = Math.max(nos, part.nos);
+    }
+
+    let badge = "250CC";
+    let bikeName = "STREET 250R";
+    if (hp >= 145) {
+      badge = "1000CC";
+      bikeName = "APEX 1000RR";
+    } else if (hp >= 105) {
+      badge = "600CC";
+      bikeName = "TRACK 600R";
+    } else if (hp >= 70) {
+      badge = "400CC";
+      bikeName = "TURBO 400X";
+    }
+
+    return { hp, rpm, wt, nos, badge, bikeName };
+  }
+
+  const race = {
+    running: false,
+    throttle: false,
     nosActive: false,
-    nosRemaining: 100,
-    tucking: false,
-    wheelieAngle: 0,
-    opponentDist: 0,
-    treeLights: [0, 0, 0, 0],
-    scrollX: 0
-};
+    gear: 1,
+    engineRpm: 1500,
+    speedKmh: 0,
+    distanceM: 0,
+    wheelieDeg: 0,
+    tireTemp: 0.25,
+    finished: false,
+    finishTime: 0,
+    elapsed: 0,
+    particles: []
+  };
 
-function drawPixelText(text, x, y, size, color, align = "left") {
-    ctx.font = `bold ${size}px 'Courier New', monospace`;
-    ctx.fillStyle = color;
-    ctx.textAlign = align;
-    ctx.fillText(text, x, y);
-}
+  function resetRaceRun() {
+    const stats = computeBikeStats();
+    race.running = true;
+    race.gear = 1;
+    race.engineRpm = Math.min(stats.rpm - 500, Math.max(2000, state.tune.launchRpm * 0.65));
+    race.speedKmh = 0;
+    race.distanceM = 0;
+    race.wheelieDeg = 0;
+    race.finished = false;
+    race.finishTime = 0;
+    race.elapsed = 0;
+    race.particles = [];
+  }
 
-function drawButton(text, x, y, w, h, bg, textCol, callback, borderColor = "#ffffff") {
-    ctx.fillStyle = "#0a0a0e";
-    ctx.fillRect(x + 4, y + 4, w, h);
-    ctx.fillStyle = bg;
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, w, h);
-    drawPixelText(text, x + w / 2, y + h / 2 + Math.floor(h * 0.14), Math.max(12, Math.floor(h * 0.34)), textCol, "center");
-    touchAreas.push({ x, y, w, h, callback });
-}
+  // DOM References
+  const viewEls = document.querySelectorAll(".view-panel");
+  const navBtns = document.querySelectorAll(".nav-btn");
+  const catTabs = document.querySelectorAll(".cat-btn");
+  const partsListEl = document.getElementById("parts-list");
+  const cashDisplayEl = document.getElementById("cash-display");
+  const garageCanvas = document.getElementById("garage-canvas");
+  const garageCtx = garageCanvas ? garageCanvas.getContext("2d") : null;
+  const raceCanvas = document.getElementById("race-canvas");
+  const raceCtx = raceCanvas ? raceCanvas.getContext("2d") : null;
 
-// Detailed pixel-art motorcycle sprite renderer
-function drawPixelBike(bike, x, y, scale = 1, angleDeg = 0, exhaustFlame = false, tucking = false) {
+  function setView(viewName) {
+    state.activeView = viewName;
+    navBtns.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.view === viewName));
+    viewEls.forEach((sec) => sec.classList.toggle("is-active", sec.id === `view-${viewName}`));
+    if (viewName === "race") {
+      resetRaceRun();
+    }
+    renderAll();
+  }
+
+  function formatMoney(num) {
+    return `$${Math.max(0, Math.floor(num)).toLocaleString("en-US")}`;
+  }
+
+  function formatStatDelta(part) {
+    const out = [];
+    if (part.hp) out.push(`${part.hp > 0 ? "+" : ""}${part.hp} HP`);
+    if (part.rpm) out.push(`${part.rpm > 0 ? "+" : ""}${part.rpm} RPM`);
+    if (part.wt) out.push(`${part.wt > 0 ? "+" : ""}${part.wt} KG`);
+    if (part.nos > 1) out.push(`NOS LVL ${part.nos}`);
+    return out.length ? out.join(" | ") : "BASE SPEC";
+  }
+
+  function renderTopAndGarage() {
+    const stats = computeBikeStats();
+    if (cashDisplayEl) cashDisplayEl.textContent = formatMoney(state.cash);
+
+    const badgeEl = document.getElementById("bike-class-badge");
+    const bikeNameEl = document.getElementById("active-bike-name");
+    if (badgeEl) badgeEl.textContent = stats.badge;
+    if (bikeNameEl) bikeNameEl.textContent = stats.bikeName;
+
+    const hpEl = document.getElementById("stat-hp");
+    const rpmEl = document.getElementById("stat-rpm");
+    const wtEl = document.getElementById("stat-wt");
+    const nosEl = document.getElementById("stat-nos");
+    if (hpEl) hpEl.textContent = `${stats.hp} HP`;
+    if (rpmEl) rpmEl.textContent = `${stats.rpm.toLocaleString("en-US")} RPM`;
+    if (wtEl) wtEl.textContent = `${stats.wt} KG`;
+    if (nosEl) nosEl.textContent = `LVL ${stats.nos}`;
+
+    const slotMap = {
+      ENGINE: "slot-engine",
+      EXHAUST: "slot-exhaust",
+      INTAKE: "slot-intake",
+      CHASSIS: "slot-chassis",
+      NOS: "slot-nos"
+    };
+    for (const [cat, elId] of Object.entries(slotMap)) {
+      const el = document.getElementById(elId);
+      const p = findPart(state.equipped[cat]);
+      if (el && p) el.textContent = p.name;
+    }
+
+    const statusTag = document.getElementById("garage-status-tag");
+    if (statusTag) {
+      const pwrRatio = (stats.hp / stats.wt).toFixed(2);
+      statusTag.textContent = `${pwrRatio} HP/KG`;
+    }
+  }
+
+  function renderShop() {
+    if (!partsListEl) return;
+    catTabs.forEach((b) => b.classList.toggle("is-active", b.dataset.cat === state.activeCategory));
+
+    const items = PARTS_CATALOG[state.activeCategory] || [];
+    partsListEl.innerHTML = "";
+
+    items.forEach((part) => {
+      const isOwned = state.owned.includes(part.id);
+      const isEquipped = state.equipped[state.activeCategory] === part.id;
+
+      const card = document.createElement("div");
+      card.className = "part-card";
+
+      const meta = document.createElement("div");
+      meta.className = "part-meta";
+
+      const title = document.createElement("div");
+      title.className = "part-name";
+      title.textContent = `${part.name} [${part.tier}]`;
+
+      const statsLine = document.createElement("div");
+      statsLine.className = "part-stats";
+      statsLine.textContent = formatStatDelta(part);
+
+      meta.appendChild(title);
+      meta.appendChild(statsLine);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pixel-btn";
+
+      if (isEquipped) {
+        btn.textContent = "EQUIPPED";
+        btn.classList.add("btn-emerald");
+      } else if (isOwned) {
+        btn.textContent = "EQUIP";
+        btn.classList.add("btn-cyan");
+        btn.addEventListener("click", () => {
+          state.equipped[state.activeCategory] = part.id;
+          saveState();
+          renderAll();
+        });
+      } else {
+        const canAfford = state.cash >= part.price;
+        btn.textContent = `BUY ${formatMoney(part.price)}`;
+        btn.classList.add(canAfford ? "btn-blue" : "btn-crimson");
+        btn.addEventListener("click", () => {
+          if (state.cash < part.price) return;
+          state.cash -= part.price;
+          state.owned.push(part.id);
+          state.equipped[state.activeCategory] = part.id;
+          saveState();
+          renderAll();
+        });
+      }
+
+      card.appendChild(meta);
+      card.appendChild(btn);
+      partsListEl.appendChild(card);
+    });
+  }
+
+  function renderTune() {
+    const rpmInput = document.getElementById("tune-launch-rpm");
+    const nosInput = document.getElementById("tune-nos-boost");
+    const whlInput = document.getElementById("tune-wheelie-assist");
+    const rpmOut = document.getElementById("tune-launch-readout");
+    const nosOut = document.getElementById("tune-nos-readout");
+    const whlOut = document.getElementById("tune-wheelie-readout");
+
+    if (rpmInput && rpmOut) {
+      rpmInput.value = String(state.tune.launchRpm);
+      rpmOut.textContent = `${Number(state.tune.launchRpm).toLocaleString("en-US")} RPM`;
+    }
+    if (nosInput && nosOut) {
+      nosInput.value = String(state.tune.nosMap);
+      nosOut.textContent = `MAP ${state.tune.nosMap}`;
+    }
+    if (whlInput && whlOut) {
+      whlInput.value = String(state.tune.wheelieAssist);
+      whlOut.textContent = `${state.tune.wheelieAssist}%`;
+    }
+  }
+
+  function openCrate(crateKey) {
+    const poolCfg = CRATE_POOLS[crateKey];
+    const logEl = document.getElementById("crate-result-box");
+    if (!poolCfg || !logEl) return;
+
+    if (state.cash < poolCfg.cost) {
+      logEl.textContent = `NOT ENOUGH CASH (${formatMoney(poolCfg.cost)} NEEDED).`;
+      return;
+    }
+
+    state.cash -= poolCfg.cost;
+
+    // Pick tier
+    const roll = Math.random() * 100;
+    let acc = 0;
+    let chosenTier = "STREET";
+    for (const [tier, weight] of Object.entries(poolCfg.weights)) {
+      acc += weight;
+      if (roll <= acc) {
+        chosenTier = tier;
+        break;
+      }
+    }
+
+    const allParts = Object.values(PARTS_CATALOG).flat().filter((p) => p.price > 0);
+    const tierParts = allParts.filter((p) => p.tier === chosenTier);
+    const candidates = tierParts.length ? tierParts : allParts;
+    const won = candidates[Math.floor(Math.random() * candidates.length)];
+
+    let extraMsg = "";
+    if (!state.owned.includes(won.id)) {
+      state.owned.push(won.id);
+      extraMsg = "ADDED TO INVENTORY!";
+    } else {
+      const refund = Math.round(won.price * 0.45);
+      state.cash += refund;
+      extraMsg = `DUPLICATE -> +${formatMoney(refund)} REFUND`;
+    }
+
+    logEl.textContent = `UNBOXED [${won.tier}] ${won.name} (${formatStatDelta(won)}) — ${extraMsg}`;
+    saveState();
+    renderAll();
+  }
+
+  function drawPixelMoto(ctx, x, y, wheelieDeg, scale, accentColor, isMoving, tick) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(-angleDeg * Math.PI / 180);
+    ctx.rotate((-wheelieDeg * Math.PI) / 180);
     ctx.scale(scale, scale);
 
-    const hasExtendedArm = bike.equipped && bike.equipped.CHASSIS && (bike.equipped.CHASSIS.wheelieResist || 0) > 0;
-    const rearOffset = hasExtendedArm ? -48 : -34;
+    const spin = isMoving ? tick * 0.45 : 0;
 
-    // Ground shadow (only when grounded)
-    if (Math.abs(angleDeg) < 2) {
-        ctx.fillStyle = "rgba(0,0,0,0.45)";
-        ctx.fillRect(rearOffset - 16, 20, 118, 8);
-    }
+    // Rear wheel
+    ctx.fillStyle = "#111827";
+    ctx.beginPath();
+    ctx.arc(-22, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#4b5563";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = "#9ca3af";
+    ctx.beginPath();
+    ctx.moveTo(-22 - Math.cos(spin) * 8, -Math.sin(spin) * 8);
+    ctx.lineTo(-22 + Math.cos(spin) * 8, Math.sin(spin) * 8);
+    ctx.stroke();
 
-    // Rear tire & rim
-    ctx.fillStyle = "#111116";
-    ctx.fillRect(rearOffset - 14, -4, 28, 28);
-    ctx.fillStyle = "#555562";
-    ctx.fillRect(rearOffset - 9, 1, 18, 18);
-    ctx.fillStyle = bike.accent || "#ffd700";
-    ctx.fillRect(rearOffset - 5, 5, 10, 10);
+    // Front wheel
+    ctx.fillStyle = "#111827";
+    ctx.beginPath();
+    ctx.arc(24, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#4b5563";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = "#9ca3af";
+    ctx.beginPath();
+    ctx.moveTo(24 - Math.cos(spin) * 8, -Math.sin(spin) * 8);
+    ctx.lineTo(24 + Math.cos(spin) * 8, Math.sin(spin) * 8);
+    ctx.stroke();
 
-    // Front tire & rim
-    ctx.fillStyle = "#111116";
-    ctx.fillRect(46, -2, 26, 26);
-    ctx.fillStyle = "#555562";
-    ctx.fillRect(51, 3, 16, 16);
-    ctx.fillStyle = bike.accent || "#ffd700";
-    ctx.fillRect(55, 7, 8, 8);
+    // Exhaust pipe
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(-26, -7, 22, 4);
 
-    // Extended swingarm
-    ctx.fillStyle = hasExtendedArm ? "#9999aa" : "#666677";
-    ctx.fillRect(rearOffset + 2, 7, Math.abs(rearOffset) + 4, 6);
+    // Fairing & tank
+    ctx.fillStyle = accentColor;
+    ctx.beginPath();
+    ctx.moveTo(-20, -10);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(28, -8);
+    ctx.lineTo(16, -4);
+    ctx.lineTo(-18, -5);
+    ctx.closePath();
+    ctx.fill();
 
-    // Exhaust drag pipe
-    const goldPipe = bike.equipped && bike.equipped.EXHAUST && bike.equipped.EXHAUST.id === "crate_gold_pipe";
-    ctx.fillStyle = goldPipe ? "#ffd700" : "#b8b8c8";
-    ctx.fillRect(-10, 10, 42, 6);
-    ctx.fillStyle = goldPipe ? "#ffaa00" : "#6677aa";
-    ctx.fillRect(rearOffset + 6, 8, 26, 5);
-
-    if (exhaustFlame) {
-        ctx.fillStyle = "#ff5500";
-        ctx.fillRect(rearOffset - 18, 5, 22, 9);
-        ctx.fillStyle = "#ffee44";
-        ctx.fillRect(rearOffset - 10, 7, 12, 5);
-    }
-
-    // Engine block
-    ctx.fillStyle = "#3a3a46";
-    ctx.fillRect(-6, -4, 34, 18);
-    ctx.fillStyle = "#777788";
-    ctx.fillRect(0, -1, 14, 12);
-
-    // Frame & Bodywork per style
-    ctx.fillStyle = bike.color;
-    if (bike.style === "scooter") {
-        // Step-through scooter fairing
-        ctx.fillRect(-28, -16, 40, 14);
-        ctx.fillRect(28, -28, 18, 30);
-        ctx.fillRect(24, -14, 24, 14);
-        ctx.fillStyle = "#1a1a22"; // Seat
-        ctx.fillRect(-26, -20, 34, 6);
-        ctx.fillRect(36, -38, 10, 10); // Handlebar stem
-    } else if (bike.style === "superbike") {
-        // Full fairing sportbike
-        ctx.fillRect(-26, -22, 72, 16);
-        ctx.fillRect(26, -30, 30, 26); // nose fairing
-        ctx.fillStyle = "#1a1a22"; // Seat
-        ctx.fillRect(-18, -20, 28, 6);
-        ctx.fillStyle = "#88ccff"; // Windshield
-        ctx.fillRect(42, -34, 14, 8);
-    } else {
-        // Underbone / Drag-150
-        ctx.fillRect(-26, -16, 66, 12);
-        ctx.fillRect(22, -26, 26, 18);
-        ctx.fillStyle = "#1a1a22";
-        ctx.fillRect(-22, -20, 32, 6);
-    }
-
-    // Front forks
-    ctx.fillStyle = "#d0d0de";
-    ctx.fillRect(44, -22, 6, 30);
-
-    // Rider (only drawn when racing / tucking)
-    if (tucking !== null) {
-        const dropY = tucking ? 6 : 0;
-        ctx.fillStyle = "#22222c"; // suit torso
-        ctx.fillRect(-8, -32 + dropY, 22, 14);
-        ctx.fillStyle = "#ff3333"; // helmet
-        ctx.fillRect(6 + (tucking ? 8 : 0), -44 + dropY, 14, 13);
-        ctx.fillStyle = "#111116"; // visor
-        ctx.fillRect(14 + (tucking ? 8 : 0), -40 + dropY, 6, 5);
-    }
+    // Seat & rider silhouette
+    ctx.fillStyle = "#1f2937";
+    ctx.fillRect(-14, -15, 14, 5);
+    ctx.fillStyle = "#e5e7eb";
+    ctx.fillRect(-8, -28, 10, 13);
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(-4, -36, 11, 9);
 
     ctx.restore();
-}
+  }
 
-function renderTopBar(titleOverride = null) {
-    ctx.fillStyle = "#111116";
-    ctx.fillRect(0, 0, V_WIDTH, 70);
-    ctx.fillStyle = "#22222c";
-    ctx.fillRect(0, 68, V_WIDTH, 2);
+  let animTick = 0;
+  let lastFrameTime = performance.now();
 
-    drawButton("GARAGE", 20, 12, 110, 46, currentScreen === "GARAGE" ? "#22b3a5" : "#33333d", "#ffffff", () => currentScreen = "GARAGE");
-    drawButton("PARTS SHOP", 140, 12, 140, 46, currentScreen === "SHOP" ? "#22b3a5" : "#33333d", "#ffffff", () => currentScreen = "SHOP");
-    drawButton("TUNE", 290, 12, 100, 46, currentScreen === "TUNE" ? "#22b3a5" : "#33333d", "#ffffff", () => currentScreen = "TUNE");
+  function updateRacePhysics(dt) {
+    const stats = computeBikeStats();
+    const ratio = GEAR_RATIOS[race.gear] || 1.2;
+    const powerFactor = stats.hp / 160;
+    const weightFactor = 160 / stats.wt;
 
-    if (titleOverride) {
-        drawPixelText(titleOverride, 560, 43, 24, "#ffcc33", "center");
-    }
-
-    drawPixelText(`CRATES:${player.crates}`, 760, 42, 20, "#df9d36");
-    drawPixelText(`DIA:${player.diamonds}`, 905, 42, 20, "#36dfdf");
-    drawPixelText(`$ ${player.cash.toLocaleString()}`, 1020, 42, 20, "#55ff55");
-}
-
-function renderGarage() {
-    touchAreas = [];
-
-    // Sky & clouds
-    ctx.fillStyle = "#5ca5df";
-    ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT * 0.45);
-    ctx.fillStyle = "#ffffff";
-    for (let i = 0; i < 4; i++) {
-        ctx.fillRect(120 + i * 310, 95 + (i % 2) * 20, 140, 30);
-    }
-
-    // Garage asphalt & building
-    ctx.fillStyle = "#33333a";
-    ctx.fillRect(0, V_HEIGHT * 0.45, V_WIDTH, V_HEIGHT * 0.55);
-    ctx.fillStyle = "#222228";
-    ctx.fillRect(360, V_HEIGHT * 0.20, 560, V_HEIGHT * 0.36);
-    ctx.fillStyle = "#99999f";
-    ctx.fillRect(460, V_HEIGHT * 0.31, 280, V_HEIGHT * 0.25);
-    drawPixelText("GARAGE", 600, V_HEIGHT * 0.27, 26, "#ff3333", "center");
-
-    // Parking slot lines
-    ctx.strokeStyle = "#888894";
-    ctx.lineWidth = 4;
-    for (let i = 0; i < 3; i++) {
-        ctx.strokeRect(100 + i * 300, V_HEIGHT * 0.65, 220, 18);
-    }
-
-    renderTopBar();
-
-    // Draw all 3 bikes in parking lot
-    player.bikes.forEach((b, idx) => {
-        const bx = 210 + idx * 300;
-        const by = V_HEIGHT * 0.62;
-        drawPixelBike(b, bx, by, idx === player.selectedBike ? 1.45 : 1.15, 0, false, null);
-
-        // Tap box to switch bike
-        touchAreas.push({
-            x: bx - 90, y: by - 60, w: 180, h: 100,
-            callback: () => { player.selectedBike = idx; saveGame(); }
-        });
-
-        if (idx === player.selectedBike) {
-            const bounce = Math.sin(Date.now() / 160) * 7;
-            ctx.fillStyle = "#2288ff";
-            ctx.beginPath();
-            ctx.moveTo(bx - 12, by - 78 + bounce);
-            ctx.lineTo(bx + 12, by - 78 + bounce);
-            ctx.lineTo(bx, by - 54 + bounce);
-            ctx.closePath();
-            ctx.fill();
-            drawPixelText(b.name, bx, by - 88 + bounce, 18, "#ffffff", "center");
+    if (race.throttle) {
+      if (race.speedKmh < 12) {
+        // Tire burnout at the line
+        race.tireTemp = Math.min(1, race.tireTemp + dt * 0.7);
+        race.engineRpm = Math.min(stats.rpm, race.engineRpm + dt * 14000);
+        if (Math.random() < 0.75) {
+          race.particles.push({
+            x: 110,
+            y: 168,
+            vx: -30 - Math.random() * 45,
+            vy: -12 - Math.random() * 25,
+            life: 0.45
+          });
         }
-    });
+      }
 
-    // Stats card for selected bike
-    const bike = player.bikes[player.selectedBike];
-    const st = getBikeStats(bike);
-    ctx.fillStyle = "rgba(17,17,22,0.9)";
-    ctx.fillRect(30, 95, 300, 175);
-    ctx.strokeStyle = "#444455";
-    ctx.strokeRect(30, 95, 300, 175);
-    drawPixelText(`${bike.name} STATS`, 48, 125, 20, "#ffcc33");
-    drawPixelText(`HP: ${st.hp}`, 48, 155, 18, "#55ff55");
-    drawPixelText(`WEIGHT: ${st.weight} KG`, 48, 180, 18, "#ffffff");
-    drawPixelText(`GRIP: ${st.grip}`, 48, 205, 18, "#36dfdf");
-    drawPixelText(`MAX RPM: ${st.maxRpm}`, 48, 230, 18, "#ffaa00");
-    drawPixelText(`BEST 1/4: ${bike.bestEt.toFixed(3)}s`, 48, 255, 18, "#ff77ff");
+      const nosMult = race.nosActive && stats.nos > 0 ? 1 + stats.nos * 0.14 + state.tune.nosMap * 0.05 : 1;
+      const gripBonus = 0.85 + race.tireTemp * 0.25;
+      const accel = (28 * powerFactor * weightFactor * nosMult * gripBonus) / Math.sqrt(ratio);
 
-    // Right side PCR menu
-    drawButton("PARTS SHOP", 1020, 110, 220, 62, "#33333d", "#ffffff", () => currentScreen = "SHOP");
-    drawButton("TUNE SPROCKET", 1020, 190, 220, 62, "#33333d", "#ffffff", () => currentScreen = "TUNE");
-    drawButton(`OPEN CRATES (${player.crates})`, 1020, 270, 220, 62, "#d48817", "#ffffff", () => {
-        if (player.crates > 0) currentScreen = "CRATES";
-        else showToast("No crates left! Win races to earn more.");
-    });
-    drawButton("DRIVE / RACE", 1020, 380, 220, 95, "#22b544", "#ffffff", startRacePrep);
-}
+      race.speedKmh = Math.min(340, race.speedKmh + accel * dt * 3.6);
+      race.engineRpm = Math.min(
+        stats.rpm + 400,
+        Math.max(2200, 2400 + (race.speedKmh * ratio * 38))
+      );
 
-function renderShop() {
-    touchAreas = [];
-    ctx.fillStyle = "#14141b";
-    ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
-    renderTopBar("PARTS SHOP");
-
-    const cats = ["ENGINE", "EXHAUST", "INTAKE", "CHASSIS", "NOS"];
-    cats.forEach((c, idx) => {
-        drawButton(c, 40 + idx * 175, 95, 160, 48, shopCategory === c ? "#ff9900" : "#2c2c38", "#ffffff", () => {
-            shopCategory = c;
-            shopScroll = 0;
-        });
-    });
-
-    const bike = player.bikes[player.selectedBike];
-    const items = SHOP_PARTS.filter(p => p.cat === shopCategory);
-    items.forEach((item, idx) => {
-        const y = 175 + idx * 110;
-        const equipped = bike.equipped[item.cat] && bike.equipped[item.cat].id === item.id;
-        ctx.fillStyle = "#1e1e28";
-        ctx.fillRect(40, y, 880, 92);
-        ctx.strokeStyle = equipped ? "#55ff55" : "#444458";
-        ctx.strokeRect(40, y, 880, 92);
-
-        drawPixelText(item.name, 65, y + 36, 24, equipped ? "#55ff55" : "#ffffff");
-        let desc = [];
-        if (item.hp) desc.push(`+${item.hp} HP`);
-        if (item.weight) desc.push(`${item.weight > 0 ? "+" : ""}${item.weight}kg`);
-        if (item.grip) desc.push(`+${item.grip} Grip`);
-        if (item.maxRpm) desc.push(`+${item.maxRpm} RPM`);
-        if (item.nosBonus) desc.push(`+${item.nosBonus} NOS Thrust`);
-        drawPixelText(desc.join("  |  "), 65, y + 68, 18, "#36dfdf");
-
-        if (equipped) {
-            drawButton("EQUIPPED", 720, y + 20, 170, 52, "#226633", "#ffffff", () => {});
-        } else {
-            drawButton(`BUY $${item.price.toLocaleString()}`, 700, y + 20, 190, 52, "#2288ff", "#ffffff", () => {
-                if (player.cash >= item.price) {
-                    player.cash -= item.price;
-                    bike.equipped[item.cat] = item;
-                    saveGame();
-                    showToast(`Installed ${item.name}!`);
-                } else {
-                    showToast("Not enough cash!");
-                }
-            });
-        }
-    });
-
-    // Show preview bike on right
-    const st = getBikeStats(bike);
-    drawPixelText(bike.name, 1100, 210, 24, "#ffcc33", "center");
-    drawPixelBike(bike, 1090, 290, 1.5, 0, false, null);
-    drawPixelText(`HP: ${st.hp}  |  WT: ${st.weight}kg`, 1100, 380, 18, "#55ff55", "center");
-    drawPixelText(`GRIP: ${st.grip}`, 1100, 410, 18, "#36dfdf", "center");
-}
-
-function renderTune() {
-    touchAreas = [];
-    ctx.fillStyle = "#14141b";
-    ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
-    renderTopBar("SPROCKET & ECU TUNE");
-
-    const bike = player.bikes[player.selectedBike];
-    const t = bike.tune;
-    const st = getBikeStats(bike);
-    const ratio = (t.rearSprocket / t.frontSprocket).toFixed(2);
-
-    ctx.fillStyle = "#1e1e28";
-    ctx.fillRect(60, 110, 680, 520);
-    ctx.strokeStyle = "#444458";
-    ctx.strokeRect(60, 110, 680, 520);
-
-    const rows = [
-        { label: `FRONT SPROCKET: ${t.frontSprocket}T`, dec: () => t.frontSprocket = Math.max(12, t.frontSprocket - 1), inc: () => t.frontSprocket = Math.min(18, t.frontSprocket + 1) },
-        { label: `REAR SPROCKET: ${t.rearSprocket}T`, dec: () => t.rearSprocket = Math.max(30, t.rearSprocket - 1), inc: () => t.rearSprocket = Math.min(52, t.rearSprocket + 1) },
-        { label: `ECU LAUNCH RPM: ${t.launchRpm}`, dec: () => t.launchRpm = Math.max(5000, t.launchRpm - 500), inc: () => t.launchRpm = Math.min(st.maxRpm - 500, t.launchRpm + 500) },
-        { label: `PEAK SHIFT RPM: ${t.shiftRpm}`, dec: () => t.shiftRpm = Math.max(7000, t.shiftRpm - 500), inc: () => t.shiftRpm = Math.min(st.maxRpm, t.shiftRpm + 500) }
-    ];
-
-    rows.forEach((r, idx) => {
-        const y = 160 + idx * 110;
-        drawPixelText(r.label, 95, y + 36, 22, "#ffffff");
-        drawButton("-", 480, y, 80, 56, "#aa3333", "#ffffff", () => { r.dec(); saveGame(); });
-        drawButton("+", 590, y, 80, 56, "#22b544", "#ffffff", () => { r.inc(); saveGame(); });
-    });
-
-    // Live ratio card
-    ctx.fillStyle = "#1e1e28";
-    ctx.fillRect(790, 110, 430, 320);
-    ctx.strokeStyle = "#ffcc33";
-    ctx.strokeRect(790, 110, 430, 320);
-    drawPixelText(`FINAL RATIO: ${ratio}`, 1005, 165, 26, "#ffcc33", "center");
-    drawPixelText(ratio > 2.6 ? "SETUP: QUICK LAUNCH" : "SETUP: HIGH TOP SPEED", 1005, 210, 18, "#36dfdf", "center");
-    drawPixelBike(bike, 1005, 310, 1.5, 0, false, null);
-
-    drawButton("TEST ON STRIP", 790, 480, 430, 80, "#22b544", "#ffffff", startRacePrep);
-}
-
-function rollCrate() {
-    if (player.crates <= 0 || crateSpinning) return;
-    crateSpinning = true;
-    rolledItem = null;
-    player.crates--;
-
-    setTimeout(() => {
-        crateSpinning = false;
-        const rand = Math.random() * 100;
-        if (rand < 4) rolledItem = CRATE_LOOT[Math.floor(Math.random() * 2)];
-        else if (rand < 15) rolledItem = CRATE_LOOT[2 + Math.floor(Math.random() * 2)];
-        else if (rand < 40) rolledItem = CRATE_LOOT[4 + Math.floor(Math.random() * 2)];
-        else rolledItem = CRATE_LOOT[6 + Math.floor(Math.random() * 2)];
-
-        const bike = player.bikes[player.selectedBike];
-        bike.equipped[rolledItem.cat] = rolledItem;
-        player.inventory.push(rolledItem);
-        saveGame();
-        showToast(`Auto-equipped ${rolledItem.name}!`);
-    }, 1100);
-}
-
-function renderCrates() {
-    touchAreas = [];
-    ctx.fillStyle = "#121217";
-    ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
-    renderTopBar("MYSTERY CRATES");
-
-    ctx.fillStyle = "#1c1c24";
-    ctx.fillRect(V_WIDTH / 2 - 240, 150, 480, 290);
-    ctx.strokeStyle = "#ffb822";
-    ctx.strokeRect(V_WIDTH / 2 - 240, 150, 480, 290);
-
-    if (crateSpinning) {
-        drawPixelText("ROLLING CRATE...", V_WIDTH / 2, 300, 30, "#ffdd55", "center");
-    } else if (rolledItem) {
-        drawPixelText("YOU WON (EQUIPPED!):", V_WIDTH / 2, 200, 18, "#888888", "center");
-        drawPixelText(rolledItem.name, V_WIDTH / 2, 265, 28, rolledItem.color, "center");
-        drawPixelText(rolledItem.rarity, V_WIDTH / 2, 315, 22, rolledItem.color, "center");
-        drawPixelText(`+${rolledItem.hp || 0} HP | ${rolledItem.weight || 0}kg | +${rolledItem.grip || 0} Grip`, V_WIDTH / 2, 365, 18, "#55ff55", "center");
+      const assistFactor = 1 - state.tune.wheelieAssist / 140;
+      const targetWheelie = race.gear <= 3 ? Math.min(24, (accel * 0.42) * assistFactor) : 2;
+      race.wheelieDeg += (targetWheelie - race.wheelieDeg) * Math.min(1, dt * 8);
     } else {
-        drawPixelText("MYSTERY BOX", V_WIDTH / 2, 260, 34, "#ffb822", "center");
-        drawPixelText("4% Super Rare | 11% Epic | 25% Rare | 60% Common", V_WIDTH / 2, 320, 15, "#cccccc", "center");
+      race.speedKmh = Math.max(0, race.speedKmh - 26 * dt);
+      race.engineRpm = Math.max(1200, race.engineRpm - 9000 * dt);
+      race.wheelieDeg += (0 - race.wheelieDeg) * Math.min(1, dt * 10);
     }
 
-    if (!crateSpinning && player.crates > 0) {
-        drawButton(`OPEN CRATE (${player.crates})`, V_WIDTH / 2 - 140, 480, 280, 68, "#ff9900", "#ffffff", rollCrate);
+    if (race.speedKmh > 1 && !race.finished) {
+      race.elapsed += dt;
+      const mps = race.speedKmh / 3.6;
+      race.distanceM += mps * dt;
+      if (race.distanceM >= 402) {
+        race.distanceM = 402;
+        race.finished = true;
+        race.finishTime = race.elapsed;
+        const payout = 3500 + Math.round(stats.hp * 25);
+        state.cash += payout;
+        saveState();
+        renderTopAndGarage();
+      }
     }
-    drawButton("BACK TO GARAGE", V_WIDTH / 2 - 140, 575, 280, 52, "#44444e", "#ffffff", () => {
-        currentScreen = "GARAGE";
-        rolledItem = null;
+
+    race.particles = race.particles
+      .map((pt) => ({
+        ...pt,
+        x: pt.x + pt.vx * dt,
+        y: pt.y + pt.vy * dt,
+        life: pt.life - dt
+      }))
+      .filter((pt) => pt.life > 0);
+  }
+
+  function renderCanvases(dt) {
+    animTick += dt * 60;
+    const stats = computeBikeStats();
+
+    if (garageCtx && garageCanvas) {
+      garageCtx.clearRect(0, 0, garageCanvas.width, garageCanvas.height);
+      garageCtx.fillStyle = "#101622";
+      garageCtx.fillRect(0, 0, garageCanvas.width, garageCanvas.height);
+
+      // Garage grid floor & dyno roller
+      garageCtx.fillStyle = "#1e293b";
+      garageCtx.fillRect(0, 152, garageCanvas.width, 48);
+      garageCtx.fillStyle = "#f59e0b";
+      garageCtx.fillRect(140, 150, 200, 4);
+
+      // Dyno bar graph
+      const barH = Math.min(95, Math.round((stats.hp / 180) * 95));
+      garageCtx.fillStyle = "#10b981";
+      garageCtx.fillRect(36, 136 - barH, 16, barH);
+      garageCtx.fillStyle = "#94a3b8";
+      garageCtx.font = '8px "Press Start 2P", monospace';
+      garageCtx.fillText("DYNO", 30, 148);
+
+      drawPixelMoto(garageCtx, 240, 138, 0, 1.85, "#f59e0b", true, animTick * 0.35);
+    }
+
+    if (raceCtx && raceCanvas) {
+      if (state.activeView === "race") {
+        updateRacePhysics(dt);
+      }
+
+      raceCtx.clearRect(0, 0, raceCanvas.width, raceCanvas.height);
+      raceCtx.fillStyle = "#0b1120";
+      raceCtx.fillRect(0, 0, raceCanvas.width, raceCanvas.height);
+
+      // Horizon & strip
+      raceCtx.fillStyle = "#1e293b";
+      raceCtx.fillRect(0, 156, raceCanvas.width, 64);
+
+      const stripeOffset = Math.floor((race.distanceM * 18) % 48);
+      raceCtx.fillStyle = "#e2e8f0";
+      for (let sx = -stripeOffset; sx < raceCanvas.width; sx += 48) {
+        raceCtx.fillRect(sx, 184, 24, 4);
+      }
+
+      // Smoke particles
+      race.particles.forEach((pt) => {
+        raceCtx.fillStyle = `rgba(226, 232, 240, ${Math.max(0, pt.life * 1.8)})`;
+        raceCtx.fillRect(Math.round(pt.x), Math.round(pt.y), 8, 8);
+      });
+
+      const bikeX = 135 + Math.min(260, (race.distanceM / 402) * 260);
+      drawPixelMoto(
+        raceCtx,
+        bikeX,
+        144,
+        race.wheelieDeg,
+        1.65,
+        race.nosActive ? "#ef4444" : "#38bdf8",
+        race.speedKmh > 1,
+        animTick * (0.2 + race.speedKmh * 0.01)
+      );
+
+      // Status banner on track
+      raceCtx.fillStyle = "#f8fafc";
+      raceCtx.font = '9px "Press Start 2P", monospace';
+      if (race.finished) {
+        raceCtx.fillStyle = "#10b981";
+        raceCtx.fillText(`FINISH! ${race.finishTime.toFixed(2)}s — +CASH!`, 16, 24);
+      } else {
+        raceCtx.fillText("402M DRAG STRIP — HOLD GAS & SHIFT+", 16, 24);
+      }
+
+      const gearEl = document.getElementById("race-gear");
+      const rpmEl = document.getElementById("race-rpm");
+      const spdEl = document.getElementById("race-speed");
+      const distEl = document.getElementById("race-dist");
+      if (gearEl) gearEl.textContent = `GEAR: ${race.gear}`;
+      if (rpmEl) rpmEl.textContent = `RPM: ${Math.round(race.engineRpm).toLocaleString("en-US")}`;
+      if (spdEl) spdEl.textContent = `${Math.round(race.speedKmh)} KM/H`;
+      if (distEl) distEl.textContent = `${Math.round(race.distanceM)} / 402M`;
+    }
+  }
+
+  function renderAll() {
+    renderTopAndGarage();
+    renderShop();
+    renderTune();
+  }
+
+  // Event Bindings
+  navBtns.forEach((btn) => {
+    btn.addEventListener("click", () => setView(btn.dataset.view));
+  });
+
+  catTabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.activeCategory = btn.dataset.cat;
+      renderShop();
     });
-}
+  });
 
-function startRacePrep() {
-    currentScreen = "DRAG_RACE";
-    race = {
-        state: "STAGING",
-        timer: 0,
-        countdown: 0,
-        finishTime: "0.000",
-        speed: 0,
-        distance: 0,
-        rpm: 1000,
-        gear: 0,
-        clutch: false,
-        nosActive: false,
-        nosRemaining: 100,
-        tucking: false,
-        wheelieAngle: 0,
-        opponentDist: 0,
-        treeLights: [0, 0, 0, 0],
-        scrollX: 0
-    };
-}
+  document.getElementById("btn-go-shop")?.addEventListener("click", () => setView("shop"));
+  document.getElementById("btn-go-race")?.addEventListener("click", () => setView("race"));
 
-function renderRace() {
-    touchAreas = [];
-    const bike = player.bikes[player.selectedBike];
-    const st = getBikeStats(bike);
-    const ratio = bike.tune.rearSprocket / bike.tune.frontSprocket;
+  document.getElementById("tune-launch-rpm")?.addEventListener("input", (e) => {
+    state.tune.launchRpm = Number(e.target.value);
+    renderTune();
+  });
+  document.getElementById("tune-nos-boost")?.addEventListener("input", (e) => {
+    state.tune.nosMap = Number(e.target.value);
+    renderTune();
+  });
+  document.getElementById("tune-wheelie-assist")?.addEventListener("input", (e) => {
+    state.tune.wheelieAssist = Number(e.target.value);
+    renderTune();
+  });
+  document.getElementById("btn-save-tune")?.addEventListener("click", () => {
+    saveState();
+    const out = document.getElementById("tune-launch-readout");
+    if (out) out.textContent = `${state.tune.launchRpm.toLocaleString("en-US")} RPM (SAVED)`;
+  });
+  document.getElementById("btn-reset-tune")?.addEventListener("click", () => {
+    state.tune = { ...defaultState().tune };
+    saveState();
+    renderTune();
+  });
 
-    // Sky & parallax buildings
-    ctx.fillStyle = "#222938";
-    ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT * 0.5);
-    ctx.fillStyle = "#181d28";
-    for (let i = 0; i < 10; i++) {
-        const bx = ((i * 180 - race.scrollX * 0.35) % (V_WIDTH + 180) + (V_WIDTH + 180)) % (V_WIDTH + 180) - 180;
-        ctx.fillRect(bx, V_HEIGHT * 0.32 + (i % 3) * 18, 120, V_HEIGHT * 0.18);
-    }
+  document.querySelectorAll("[data-crate]").forEach((btn) => {
+    btn.addEventListener("click", () => openCrate(btn.dataset.crate));
+  });
 
-    // Track surface
-    ctx.fillStyle = "#15151b";
-    ctx.fillRect(0, V_HEIGHT * 0.5, V_WIDTH, V_HEIGHT * 0.36);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, V_HEIGHT * 0.52, V_WIDTH, 4);
-    ctx.fillRect(0, V_HEIGHT * 0.72, V_WIDTH, 4);
+  const throttleBtn = document.getElementById("btn-throttle");
+  const shiftUpBtn = document.getElementById("btn-shift-up");
+  const shiftDownBtn = document.getElementById("btn-shift-down");
+  const nosBtn = document.getElementById("btn-nos");
 
-    // Scrolling center dashed line
-    for (let i = 0; i < 14; i++) {
-        const lx = ((i * 140 - race.scrollX) % (V_WIDTH + 140) + (V_WIDTH + 140)) % (V_WIDTH + 140) - 140;
-        ctx.fillRect(lx, V_HEIGHT * 0.62, 65, 5);
-    }
+  const setThrottle = (active) => {
+    if (race.finished && active) resetRaceRun();
+    race.throttle = active;
+  };
 
-    // Christmas Tree
-    ctx.fillStyle = "#111116";
-    ctx.fillRect(V_WIDTH / 2 - 26, 24, 52, 148);
-    const colors = ["#ffaa00", "#ffaa00", "#ffaa00", "#00ff33"];
-    for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = race.treeLights[i] ? colors[i] : "#222228";
-        ctx.beginPath();
-        ctx.arc(V_WIDTH / 2, 44 + i * 35, 11, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    // Player & Opponent Pixel Bikes
-    const bikeX = 220;
-    const oppDelta = (race.opponentDist - race.distance) * 8;
-    const oppBike = player.bikes[(player.selectedBike + 1) % player.bikes.length];
-    drawPixelBike(oppBike, bikeX + oppDelta, V_HEIGHT * 0.66, 1.35, 0, race.state === "RACING", true);
-    drawPixelBike(bike, bikeX, V_HEIGHT * 0.56, 1.5, race.wheelieAngle, race.nosActive || (race.state === "RACING" && race.rpm > st.maxRpm * 0.75), race.tucking);
-
-    // Dashboard HUD
-    ctx.fillStyle = "#111116";
-    ctx.fillRect(25, 22, 275, 130);
-    ctx.strokeStyle = "#333344";
-    ctx.strokeRect(25, 22, 275, 130);
-    drawPixelText(`${Math.floor(race.speed)} MPH`, 42, 64, 32, "#00ff66");
-    drawPixelText(`GEAR: ${race.gear === 0 ? "N" : race.gear}`, 42, 108, 22, "#ffffff");
-    drawPixelText(`RPM: ${Math.floor(race.rpm)}`, 42, 135, 16, "#ffaa00");
-    ctx.fillStyle = "#222228";
-    ctx.fillRect(42, 74, 240, 10);
-    ctx.fillStyle = race.rpm > bike.tune.shiftRpm ? "#ff2222" : "#00ff66";
-    ctx.fillRect(42, 74, Math.min(1, race.rpm / st.maxRpm) * 240, 10);
-
-    // Controls
-    drawButton("CLUTCH", 60, 520, 170, 95, race.clutch ? "#ff3333" : "#33333d", "#ffffff", () => race.clutch = !race.clutch);
-    drawButton(race.tucking ? "TUCKED" : "TUCK", 250, 520, 150, 95, race.tucking ? "#ffaa00" : "#33333d", "#ffffff", () => race.tucking = !race.tucking);
-    drawButton(`NOS (${Math.floor(race.nosRemaining)}%)`, 420, 520, 180, 95, race.nosActive ? "#00ffff" : "#0088aa", "#ffffff", () => {
-        if (race.nosRemaining > 0) race.nosActive = !race.nosActive;
+  ["pointerdown", "touchstart", "mousedown"].forEach((ev) => {
+    throttleBtn?.addEventListener(ev, (e) => {
+      e.preventDefault();
+      setThrottle(true);
     });
-    drawButton("SHIFT UP", 1010, 480, 210, 78, "#22b544", "#ffffff", () => {
-        if (race.gear < 6) {
-            race.gear++;
-            race.rpm = Math.max(2800, race.rpm * 0.72);
-        }
+    nosBtn?.addEventListener(ev, (e) => {
+      e.preventDefault();
+      race.nosActive = true;
     });
-    drawButton("SHIFT DOWN", 1010, 570, 210, 78, "#aa2222", "#ffffff", () => {
-        if (race.gear > 0) {
-            race.gear--;
-            race.rpm = Math.min(st.maxRpm, race.rpm * 1.25);
-        }
+  });
+
+  ["pointerup", "pointercancel", "pointerleave", "touchend", "mouseup"].forEach((ev) => {
+    throttleBtn?.addEventListener(ev, () => setThrottle(false));
+    nosBtn?.addEventListener(ev, () => {
+      race.nosActive = false;
     });
+  });
 
-    if (race.state === "STAGING") {
-        drawButton("STAGE / GO", V_WIDTH / 2 - 110, 240, 220, 62, "#22b544", "#ffffff", () => {
-            race.state = "TREE";
-            race.countdown = Date.now();
-        });
-    } else if (race.state === "TREE") {
-        const elapsed = (Date.now() - race.countdown) / 1000;
-        if (elapsed > 0.8) race.treeLights[0] = 1;
-        if (elapsed > 1.6) race.treeLights[1] = 1;
-        if (elapsed > 2.4) race.treeLights[2] = 1;
-        if (elapsed > 3.2) {
-            race.treeLights[3] = 1;
-            race.state = "RACING";
-            race.gear = 1;
-            race.rpm = bike.tune.launchRpm;
-            race.timer = Date.now();
-        }
-    } else if (race.state === "RACING") {
-        const dt = 1 / 60;
-        if (race.gear > 0) {
-            const pwrToWeight = st.hp / st.weight;
-            const aeroBonus = race.tucking ? 1.12 : 1.0;
-            const gearFactor = (ratio / 2.5) / (race.gear * 0.95);
-            let accel = pwrToWeight * gearFactor * aeroBonus * 42 * (race.clutch ? 0.25 : 1.0);
-
-            if (race.nosActive && race.nosRemaining > 0) {
-                accel += st.nosBonus * 1.1;
-                race.nosRemaining = Math.max(0, race.nosRemaining - 0.85);
-            } else {
-                race.nosActive = false;
-            }
-
-            race.speed += accel * dt;
-            race.rpm = Math.min(st.maxRpm, 1800 + race.speed * (240 / Math.max(1, race.gear)) * (ratio / 2.5));
-
-            // Wheelie physics reduced by extended swingarm
-            if (race.gear === 1 && race.speed < 48 && !race.clutch) {
-                race.wheelieAngle = Math.min(28, race.wheelieAngle + (1.6 * (1 - st.wheelieResist)));
-            } else {
-                race.wheelieAngle = Math.max(0, race.wheelieAngle - 1.2);
-            }
-        }
-        race.distance += (race.speed * 0.44704) * dt;
-        race.scrollX += race.speed * 0.55;
-        race.opponentDist += 42 * dt;
-
-        drawPixelText(`${Math.floor(race.distance)}m / 402m`, V_WIDTH / 2, 210, 24, "#ffffff", "center");
-
-        if (race.distance >= 402.3) {
-            race.state = "FINISHED";
-            const etNum = (Date.now() - race.timer) / 1000;
-            race.finishTime = etNum.toFixed(3);
-            const won = race.distance >= race.opponentDist;
-            if (etNum < bike.bestEt) bike.bestEt = etNum;
-            const prize = won ? 12000 : 4000;
-            player.cash += prize;
-            if (won) player.crates += 1;
-            saveGame();
-        }
-    } else if (race.state === "FINISHED") {
-        const won = race.distance >= race.opponentDist;
-        ctx.fillStyle = "rgba(0,0,0,0.85)";
-        ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
-        drawPixelText(won ? "VICTORY!" : "FINISH!", V_WIDTH / 2, 180, 50, won ? "#00ff66" : "#ffcc33", "center");
-        drawPixelText(`1/4 MILE ET: ${race.finishTime}s`, V_WIDTH / 2, 255, 28, "#ffffff", "center");
-        drawPixelText(`TOP SPEED: ${Math.floor(race.speed)} MPH`, V_WIDTH / 2, 305, 24, "#ffcc00", "center");
-        drawPixelText(won ? "+$12,000 CASH  &  +1 CRATE!" : "+$4,000 CASH", V_WIDTH / 2, 355, 24, "#55ff55", "center");
-        drawButton("RETURN TO GARAGE", V_WIDTH / 2 - 160, 440, 320, 68, "#2288ff", "#ffffff", () => currentScreen = "GARAGE");
+  shiftUpBtn?.addEventListener("click", () => {
+    if (race.gear < GEAR_RATIOS.length - 1) {
+      race.gear += 1;
+      race.engineRpm = Math.max(2000, race.engineRpm * 0.72);
     }
-}
+  });
 
-function handlePointer(clientX, clientY) {
-    const tx = clientX / scaleX;
-    const ty = clientY / scaleY;
-    for (let i = touchAreas.length - 1; i >= 0; i--) {
-        const area = touchAreas[i];
-        if (tx >= area.x && tx <= area.x + area.w && ty >= area.y && ty <= area.y + area.h) {
-            area.callback();
-            break;
-        }
+  shiftDownBtn?.addEventListener("click", () => {
+    if (race.gear > 1) {
+      race.gear -= 1;
+      race.engineRpm = Math.min(computeBikeStats().rpm + 500, race.engineRpm * 1.25);
     }
-}
+  });
 
-window.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    const touch = e.touches[0];
-    if (touch) handlePointer(touch.clientX, touch.clientY);
-}, { passive: false });
-
-window.addEventListener('mousedown', (e) => handlePointer(e.clientX, e.clientY));
-
-function loop() {
-    ctx.clearRect(0, 0, V_WIDTH, V_HEIGHT);
-    if (currentScreen === "GARAGE") renderGarage();
-    else if (currentScreen === "SHOP") renderShop();
-    else if (currentScreen === "TUNE") renderTune();
-    else if (currentScreen === "CRATES") renderCrates();
-    else if (currentScreen === "DRAG_RACE") renderRace();
-
-    if (statusTimer > 0) {
-        statusTimer--;
-        ctx.fillStyle = "rgba(0,0,0,0.8)";
-        ctx.fillRect(V_WIDTH / 2 - 240, 650, 480, 44);
-        drawPixelText(statusMessage, V_WIDTH / 2, 678, 18, "#ffdd55", "center");
-    }
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+    renderCanvases(dt);
     requestAnimationFrame(loop);
-}
-loop();
+  }
+
+  renderAll();
+  requestAnimationFrame(loop);
+})();
