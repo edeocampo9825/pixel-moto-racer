@@ -1,13 +1,204 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Pixel Moto Racer</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pixel Moto Racer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-    <canvas id="gameCanvas"></canvas>
-    <script src="game.js"></script>
+  <div id="app" class="pcr-shell">
+    <!-- Top Arcade Header -->
+    <header class="pcr-topbar pixel-panel">
+      <div class="brand-cluster">
+        <span class="class-badge" id="bike-class-badge">250CC</span>
+        <div class="brand-title-wrap">
+          <h1 class="game-title">PIXEL MOTO RACER</h1>
+          <span class="bike-name" id="active-bike-name">STREET 250R</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary Views">
+        <button type="button" class="nav-btn is-active" data-view="garage">GARAGE</button>
+        <button type="button" class="nav-btn" data-view="shop">PARTS</button>
+        <button type="button" class="nav-btn" data-view="tune">TUNE</button>
+        <button type="button" class="nav-btn" data-view="crates">CRATES</button>
+        <button type="button" class="nav-btn nav-race" data-view="race">RACE</button>
+      </nav>
+
+      <div class="wallet-box pixel-inset">
+        <span class="wallet-label">CASH</span>
+        <span class="wallet-amount" id="cash-display">$25,000</span>
+      </div>
+    </header>
+
+    <!-- Main Viewport -->
+    <main class="pcr-main">
+      <!-- GARAGE VIEW -->
+      <section id="view-garage" class="view-panel is-active">
+        <div class="garage-grid">
+          <div class="dyno-stage pixel-panel">
+            <div class="stage-header">
+              <span>MOTO BAY // 01</span>
+              <span class="tag-pill" id="garage-status-tag">READY TO LAUNCH</span>
+            </div>
+            <div class="canvas-frame pixel-inset">
+              <canvas id="garage-canvas" width="480" height="200"></canvas>
+            </div>
+            <div class="stat-strip">
+              <div class="stat-chip pixel-inset">
+                <span class="stat-k">POWER</span>
+                <span class="stat-v" id="stat-hp">42 HP</span>
+              </div>
+              <div class="stat-chip pixel-inset">
+                <span class="stat-k">REDLINE</span>
+                <span class="stat-v" id="stat-rpm">12,500 RPM</span>
+              </div>
+              <div class="stat-chip pixel-inset">
+                <span class="stat-k">WEIGHT</span>
+                <span class="stat-v" id="stat-wt">158 KG</span>
+              </div>
+              <div class="stat-chip pixel-inset">
+                <span class="stat-k">NOS</span>
+                <span class="stat-v" id="stat-nos">LVL 1</span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="setup-panel pixel-panel">
+            <h2 class="panel-heading">INSTALLED SETUP</h2>
+            <ul class="slot-list" id="installed-slots-list">
+              <li class="slot-row pixel-inset">
+                <span class="slot-cat">ENGINE</span>
+                <span class="slot-val" id="slot-engine">Stock 250cc</span>
+              </li>
+              <li class="slot-row pixel-inset">
+                <span class="slot-cat">EXHAUST</span>
+                <span class="slot-val" id="slot-exhaust">Stock Pipe</span>
+              </li>
+              <li class="slot-row pixel-inset">
+                <span class="slot-cat">INTAKE</span>
+                <span class="slot-val" id="slot-intake">Stock Airbox</span>
+              </li>
+              <li class="slot-row pixel-inset">
+                <span class="slot-cat">CHASSIS</span>
+                <span class="slot-val" id="slot-chassis">Stock Frame</span>
+              </li>
+              <li class="slot-row pixel-inset">
+                <span class="slot-cat">NOS</span>
+                <span class="slot-val" id="slot-nos">Stock Bottle</span>
+              </li>
+            </ul>
+            <div class="action-row">
+              <button type="button" class="pixel-btn btn-amber" id="btn-go-shop">UPGRADE PARTS</button>
+              <button type="button" class="pixel-btn btn-emerald" id="btn-go-race">HIT STRIP</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- PARTS SHOP VIEW -->
+      <section id="view-shop" class="view-panel">
+        <div class="shop-wrap pixel-panel">
+          <div class="shop-top">
+            <h2 class="panel-heading">PARTS SHOP</h2>
+            <div class="category-tabs" id="shop-category-tabs">
+              <button type="button" class="cat-btn is-active" data-cat="ENGINE">ENGINE</button>
+              <button type="button" class="cat-btn" data-cat="EXHAUST">EXHAUST</button>
+              <button type="button" class="cat-btn" data-cat="INTAKE">INTAKE</button>
+              <button type="button" class="cat-btn" data-cat="CHASSIS">CHASSIS</button>
+              <button type="button" class="cat-btn" data-cat="NOS">NOS</button>
+            </div>
+          </div>
+
+          <div class="parts-list" id="parts-list">
+            <!-- Populated by game.js -->
+          </div>
+        </div>
+      </section>
+
+      <!-- TUNE VIEW -->
+      <section id="view-tune" class="view-panel">
+        <div class="tune-wrap pixel-panel">
+          <h2 class="panel-heading">GEAR &amp; LAUNCH TUNE</h2>
+          <div class="tune-controls" id="tune-controls">
+            <div class="tune-card pixel-inset">
+              <label for="tune-launch-rpm">LAUNCH RPM TARGET</label>
+              <input id="tune-launch-rpm" type="range" min="4000" max="14000" step="500" value="8000" />
+              <span class="tune-readout" id="tune-launch-readout">8,000 RPM</span>
+            </div>
+            <div class="tune-card pixel-inset">
+              <label for="tune-nos-boost">NOS FLOW RATE</label>
+              <input id="tune-nos-boost" type="range" min="1" max="5" step="1" value="2" />
+              <span class="tune-readout" id="tune-nos-readout">MAP 2</span>
+            </div>
+            <div class="tune-card pixel-inset">
+              <label for="tune-wheelie-assist">WHEELIE CONTROL</label>
+              <input id="tune-wheelie-assist" type="range" min="0" max="100" step="10" value="50" />
+              <span class="tune-readout" id="tune-wheelie-readout">50%</span>
+            </div>
+          </div>
+          <div class="action-row">
+            <button type="button" class="pixel-btn btn-cyan" id="btn-reset-tune">RESET DEFAULT</button>
+            <button type="button" class="pixel-btn btn-emerald" id="btn-save-tune">SAVE TUNE</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRATES VIEW -->
+      <section id="view-crates" class="view-panel">
+        <div class="crates-wrap pixel-panel">
+          <h2 class="panel-heading">PERFORMANCE CRATES</h2>
+          <div class="crate-grid" id="crate-grid">
+            <div class="crate-card pixel-inset">
+              <div class="crate-tier tier-rare">STREET CRATE</div>
+              <p class="crate-desc">Chance for forged pistons, slip-ons &amp; quick-shifters.</p>
+              <button type="button" class="pixel-btn btn-blue" data-crate="street">OPEN $5,000</button>
+            </div>
+            <div class="crate-card pixel-inset">
+              <div class="crate-tier tier-epic">PRO TUNER CRATE</div>
+              <p class="crate-desc">High-flow intakes, race ECUs &amp; dry-shot NOS kits.</p>
+              <button type="button" class="pixel-btn btn-amber" data-crate="pro">OPEN $18,000</button>
+            </div>
+            <div class="crate-card pixel-inset">
+              <div class="crate-tier tier-legendary">FACTORY SPEC CRATE</div>
+              <p class="crate-desc">Rare titanium pipes, big-bore blocks &amp; wet NOS.</p>
+              <button type="button" class="pixel-btn btn-crimson" data-crate="factory">OPEN $45,000</button>
+            </div>
+          </div>
+          <div class="crate-log pixel-inset" id="crate-result-box">
+            SELECT A CRATE TO UNBOX PARTS.
+          </div>
+        </div>
+      </section>
+
+      <!-- RACE VIEW -->
+      <section id="view-race" class="view-panel">
+        <div class="race-wrap pixel-panel">
+          <div class="race-hud-bar">
+            <span class="hud-pill" id="race-gear">GEAR: N</span>
+            <span class="hud-pill" id="race-rpm">RPM: 1,200</span>
+            <span class="hud-pill" id="race-speed">0 KM/H</span>
+            <span class="hud-pill" id="race-dist">0 / 402M</span>
+          </div>
+          <div class="canvas-frame pixel-inset">
+            <canvas id="race-canvas" width="640" height="220"></canvas>
+          </div>
+          <div class="pedals-row">
+            <button type="button" class="pixel-btn btn-emerald" id="btn-throttle">GAS / BURNOUT</button>
+            <button type="button" class="pixel-btn btn-amber" id="btn-shift-up">SHIFT +</button>
+            <button type="button" class="pixel-btn btn-blue" id="btn-shift-down">SHIFT -</button>
+            <button type="button" class="pixel-btn btn-crimson" id="btn-nos">NOS</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
 </body>
 </html>
+
