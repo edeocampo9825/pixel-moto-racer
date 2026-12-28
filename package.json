@@ -1,0 +1,17 @@
+{
+  "name": "pixel-moto-racer",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Pixel Moto Racer v2 - Pixel-art motorcycle drag racing with pixel sprites, parts shop, and sprocket/ECU tuning.",
+  "scripts": {
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
